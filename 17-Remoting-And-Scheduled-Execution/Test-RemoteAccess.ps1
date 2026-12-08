@@ -1,35 +1,36 @@
 <#
 .SYNOPSIS
-Checks that an account can log on at the console of one or more computers.
+    Checks that an account can log on at the console of one or more computers.
 
 .DESCRIPTION
-Runs an interactive logon with the Windows LogonUser API, the same logon right that runas /user needs.
-Remote computers are reached with PowerShell remoting. It does not check RDP or remoting rights for the
-account under test. It stops at the first bad password or locked account to limit lockout risk.
+    Runs an interactive logon with the Windows LogonUser API, the same logon right that runas /user needs.
+    Remote computers are reached with PowerShell remoting. It does not check RDP or remoting rights for the
+    account under test. It stops at the first bad password or locked account to limit lockout risk.
 
 .PARAMETER ComputerName
-One or more computers to check. Defaults to localhost.
+    One or more computers to check. Defaults to localhost.
 
 .PARAMETER Credential
-The account to check. The script prompts for it when omitted.
-
-.PARAMETER ConnectCredential
-Optional account with remoting rights, used to connect to remote computers.
+    The account to check. The script prompts for it when omitted.
 
 .EXAMPLE
-.\Test-RemoteAccess.ps1 -ComputerName localhost, SERVER01
+    .\Test-RemoteAccess.ps1 -ComputerName localhost, SERVER01
 
 .EXAMPLE
-.\Test-RemoteAccess.ps1 -ComputerName (Get-Content -Path .\servers.txt)
+    $ServerList=@('server1','server2')
+    foreach ($Server in $ServerList) {
+        .\Test-RemoteAccess.ps1 -ComputerName $Server -Credential (Get-Credential)
+    }
 
 .OUTPUTS
-One success line or error for each computer checked. Exit code 0 when all succeed, otherwise 1.
+    One success line or error for each computer checked. Exit code 0 when all succeed, otherwise 1.
+
 #>
+#Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    [string[]]$ComputerName = 'localhost',
-    [pscredential]$Credential = (Get-Credential -Message "Account to check"),
-    [pscredential]$ConnectCredential
+    [string[]]$ComputerName   = 'localhost',
+    [pscredential]$Credential = (Get-Credential -Message "Account to check")
 )
 
 # Runs on the target computer, so it must not rely on anything defined outside this block.
@@ -56,7 +57,7 @@ public static class LogonCheck {
 '@
     # LogonUser needs the name, domain and password as separate plain strings.
     $Account = $Credential.GetNetworkCredential()
-    $Domain = $Account.Domain
+    $Domain  = $Account.Domain
     if (-not $Domain) {
         # A null domain is only valid for user@domain names, "." means a local account.
         $Domain = if ($Account.UserName -like '*@*') {
@@ -80,9 +81,6 @@ foreach ($Computer in $ComputerName) {
     # Local checks skip remoting, so they work without WinRM.
     if ($Computer -notin $env:COMPUTERNAME, 'localhost', '.') {
         $Params.ComputerName = $Computer
-        if ($ConnectCredential) {
-            $Params.Credential = $ConnectCredential
-        }
     }
 
     # A connection failure says nothing about the account, so report it separately.
