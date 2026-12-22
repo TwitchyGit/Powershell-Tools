@@ -188,6 +188,38 @@ function Get-CcpCredential {
 }
 ```
 
+#### JSON
+
+Use this if you call CCP from another language or tool. CCP takes no JSON body. You send a GET request with your client certificate.
+
+```text
+GET https://ccp.example.com/AIMWebService/api/Accounts?AppID=<AppID>&Safe=<Safe>&Object=<ObjectName>
+Accept: application/json
+```
+
+Success response (the fields depend on the account):
+
+```json
+{
+  "Content": "<password>",
+  "UserName": "<user name>",
+  "Address": "<address>",
+  "Safe": "<Safe>",
+  "Folder": "Root",
+  "Name": "<ObjectName>",
+  "PasswordChangeInProcess": "False"
+}
+```
+
+Error response:
+
+```json
+{
+  "ErrorCode": "APPAP004E",
+  "ErrorMsg": "Password object matching query [<query>] was not found"
+}
+```
+
 ### 6.2 Test-CcpAccess.ps1
 
 Run this first, on the server and as the account that will run your job.
@@ -249,6 +281,29 @@ try {
 }
 ```
 
+#### JSON
+
+CCP takes no JSON body. The request is the address, and the response is JSON.
+
+```text
+GET https://ccp.example.com/AIMWebService/api/Accounts?AppID=FinanceExport&Safe=FIN-PROD&Object=svc-export
+Accept: application/json
+```
+
+Response:
+
+```json
+{
+  "Content": "<password>",
+  "UserName": "svc-export",
+  "Address": "finance.example.com",
+  "Safe": "FIN-PROD",
+  "Folder": "Root",
+  "Name": "svc-export",
+  "PasswordChangeInProcess": "False"
+}
+```
+
 ### 6.3 Get-RemoteServiceStatus.ps1 (client certificate, preferred)
 
 The certificate is in the computer store. The account that runs the job needs read access to the private key. The target server must permit PowerShell remoting.
@@ -307,6 +362,29 @@ try {
 }
 ```
 
+#### JSON
+
+CCP takes no JSON body. The request is the address, and the response is JSON.
+
+```text
+GET https://ccp.example.com/AIMWebService/api/Accounts?AppID=ServiceMonitor&Safe=OPS-PROD&Object=svc-monitor
+Accept: application/json
+```
+
+Response:
+
+```json
+{
+  "Content": "<password>",
+  "UserName": "svc-monitor",
+  "Address": "app01.example.com",
+  "Safe": "OPS-PROD",
+  "Folder": "Root",
+  "Name": "svc-monitor",
+  "PasswordChangeInProcess": "False"
+}
+```
+
 ### 6.4 Get-ApiStatus.ps1 (client certificate)
 
 The certificate requirements are the same as in section 6.3.
@@ -356,6 +434,29 @@ try {
 } catch {
     Write-Error -Message "API check of $ApiUri failed: $($_.Exception.Message)" -ErrorAction Continue
     exit 1
+}
+```
+
+#### JSON
+
+CCP takes no JSON body. The request is the address, and the response is JSON.
+
+```text
+GET https://ccp.example.com/AIMWebService/api/Accounts?AppID=StatusCheck&Safe=API-PROD&Object=svc-api
+Accept: application/json
+```
+
+Response:
+
+```json
+{
+  "Content": "<password>",
+  "UserName": "svc-api",
+  "Address": "api.example.com",
+  "Safe": "API-PROD",
+  "Folder": "Root",
+  "Name": "svc-api",
+  "PasswordChangeInProcess": "False"
 }
 ```
 
@@ -414,6 +515,29 @@ try {
 exit $ExitCode
 ```
 
+#### JSON
+
+CCP takes no JSON body. The request is the address, and the response is JSON.
+
+```text
+GET https://ccp.example.com/AIMWebService/api/Accounts?AppID=ReportCopy&Safe=RPT-PROD&Object=svc-report
+Accept: application/json
+```
+
+Response:
+
+```json
+{
+  "Content": "<password>",
+  "UserName": "svc-report",
+  "Address": "files01.example.com",
+  "Safe": "RPT-PROD",
+  "Folder": "Root",
+  "Name": "svc-report",
+  "PasswordChangeInProcess": "False"
+}
+```
+
 ### 6.6 Invoke-ProductLogon.ps1 (plain text password)
 
 Use this pattern only if a product does not accept a credential object. The product call in this example is an HTTPS logon with a JSON body. Replace it with the call that your product needs.
@@ -468,6 +592,38 @@ try {
     # The error text of a product can repeat the request body, so it is not written
     Write-Error -Message "Logon to $LogonUri failed." -ErrorAction Continue
     exit 1
+}
+```
+
+#### JSON
+
+CCP takes no JSON body. The request is the address, and the response is JSON.
+
+```text
+GET https://ccp.example.com/AIMWebService/api/Accounts?AppID=ProductJob&Safe=APP-PROD&Object=svc-product
+Accept: application/json
+```
+
+Response:
+
+```json
+{
+  "Content": "<password>",
+  "UserName": "svc-product",
+  "Address": "product.example.com",
+  "Safe": "APP-PROD",
+  "Folder": "Root",
+  "Name": "svc-product",
+  "PasswordChangeInProcess": "False"
+}
+```
+
+The logon body that the script sends to the product:
+
+```json
+{
+  "username": "svc-product",
+  "password": "<password>"
 }
 ```
 
@@ -544,6 +700,68 @@ try {
 exit $ExitCode
 ```
 
+#### JSON
+
+Log on. The response is the token as a JSON string.
+
+```text
+POST https://pvwa.example.com/PasswordVault/API/Auth/CyberArk/Logon
+```
+
+```json
+{
+  "username": "<service account>",
+  "password": "<logon password>",
+  "concurrentSession": true
+}
+```
+
+```json
+"<session token>"
+```
+
+Find the account. Send the token in the `Authorization` header.
+
+```text
+GET https://pvwa.example.com/PasswordVault/API/Accounts?search=svc-export&filter=safeName%20eq%20FIN-PROD
+```
+
+```json
+{
+  "value": [
+    {
+      "id": "<account id>",
+      "name": "svc-export",
+      "userName": "svc-export",
+      "safeName": "FIN-PROD"
+    }
+  ],
+  "count": 1
+}
+```
+
+Retrieve the password. The response is the password as a JSON string.
+
+```text
+POST https://pvwa.example.com/PasswordVault/API/Accounts/<account id>/Password/Retrieve
+```
+
+```json
+{
+  "reason": "Scheduled job"
+}
+```
+
+```json
+"<password>"
+```
+
+Log off.
+
+```text
+POST https://pvwa.example.com/PasswordVault/API/Auth/Logoff
+```
+
 ### 7.2 After: CCP
 
 ```powershell
@@ -579,6 +797,29 @@ try {
 } catch {
     Write-Error -Message "CCP retrieval of $ObjectName failed: $($_.Exception.Message)" -ErrorAction Continue
     exit 1
+}
+```
+
+#### JSON
+
+CCP takes no JSON body. The request is the address, and the response is JSON.
+
+```text
+GET https://ccp.example.com/AIMWebService/api/Accounts?AppID=FinanceExport&Safe=FIN-PROD&Object=svc-export
+Accept: application/json
+```
+
+Response:
+
+```json
+{
+  "Content": "<password>",
+  "UserName": "svc-export",
+  "Address": "finance.example.com",
+  "Safe": "FIN-PROD",
+  "Folder": "Root",
+  "Name": "svc-export",
+  "PasswordChangeInProcess": "False"
 }
 ```
 
