@@ -6,58 +6,37 @@ User guide for owners of scripts, scheduled jobs and applications that read pass
 
 | You | What to do |
 | --- | --- |
-| Your script or application reads a password | Move to CCP, then remove your PVWA usage (section 7.3). |
+| Your script or application reads a password | Move to CCP, then remove your PVWA usage (section 5.3). |
 | Your script changes accounts, safes or members | Stay on the PVWA REST API. |
 | You view or manage passwords in your safe yourself | Stay on the PVWA. |
 
-## 2. PVWA and CCP
+## 2. PVWA REST API or CCP
 
-The PVWA is the CyberArk web portal and its REST API. You log on, get a session and then work in that session.
+The PVWA is the CyberArk web portal and its REST API. You log on, get a session and work in that session. The Central Credential Provider (CCP) returns a password to a registered application in one request.
 
-The Central Credential Provider (CCP) is a web service that returns a password to a registered application. You send one request. There is no logon and no session token.
+| What you need to do, or what matters to you | PVWA REST API | CCP | Use |
+| --- | --- | --- | --- |
+| Read a password in a script or application | Log on, search, retrieve and log off | One request | CCP |
+| Log on | Needs a service account and its stored password | No logon. Uses a client certificate or allowed servers. | CCP |
+| Session token | Can expire part way through a job | No token | CCP |
+| F5 load balancers | Sticky sessions keep you on one PVWA server. They do not copy your session to another server. | No session, so any server can answer | CCP |
+| Web server recycle (every 29 hours by default) | Ends the sessions on that server | No session to lose | CCP |
+| Jobs that run at the same time | Can end each other's sessions or reach the session limit | No user sessions | CCP |
+| PVWA licence | The service account holds a licence | Release that licence when you move (section 5.3) | CCP |
+| Browse or search a safe | Yes | No. One request returns one account. | PVWA REST API |
+| Add, edit or delete an account | Yes | No | PVWA REST API |
+| Set or update a stored password | Yes | No | PVWA REST API |
+| Start a password change, verify or reconcile | Yes | No | PVWA REST API |
+| Check out and check in a password | Yes | No | PVWA REST API |
+| Request or approve access (dual control) | Yes | No | PVWA REST API |
+| View password history or account activity | Yes | No | PVWA REST API |
+| Manage safes, members, platforms or users | Yes | No | PVWA REST API |
 
-| Item | PVWA REST API | CCP |
-| --- | --- | --- |
-| Logon | Necessary | None |
-| Session token | Yes, and it can expire | None |
-| Password stored for the script to log on | Usually necessary | Not necessary with certificate authentication |
-| Identity | A user or service account | An application ID (AppID) that the CyberArk team registers |
-| Effect of a PVWA restart or recycle | The session ends | No effect |
-| What you can do | Read and manage | Read only |
-
-## 3. Why move from the PVWA REST API to CCP
-
-PVWA traffic can go through F5 load balancers with sticky sessions enabled. Sticky sessions keep your requests on the PVWA server that holds your session. They do not copy the session to another server. If that server recycles or stops, or the F5 persistence time expires, your job can lose its session. CCP has no session, so its requests need no sticky sessions and any CCP server can answer them.
-
-| Problem with the PVWA REST API | What you do with CCP |
-| --- | --- |
-| Your job depends on one PVWA server through F5 sticky sessions. | Send one request. You do not depend on a particular server. |
-| A token expires, or the web server recycles (every 29 hours by default), and the job fails part way. | There is no token. Each request is complete on its own. |
-| Jobs that share a service account can end each other's sessions or reach the session limit. | Your job does not log on, so it has no sessions to manage. |
-| You store a logon password. When it changes or the account is suspended, your jobs fail. | Use a client certificate. Keep the certificate in date. |
-| Your script must log on, search, retrieve, handle errors and log off. | Make one call. Handle errors from that call. |
+To view or manage passwords yourself, or to start a session through PSM, use the PVWA web portal. CCP is for one application. Do not use it as a way for a person to get a password, and do not share an AppID.
 
 CCP does not stop all failures. A network fault, a CCP outage, an expired certificate or a missing permission still stops your job.
 
-## 4. Where CCP will not help
-
-Use the PVWA or its REST API for all of these tasks.
-
-| Task | CCP |
-| --- | --- |
-| Browse or search your safe | No. One request returns one account. |
-| Add, edit or delete an account | No |
-| Set or update a stored password | No |
-| Start a password change, verify or reconcile | No |
-| Check out and check in a password | No |
-| Request or approve access (dual control) | No |
-| View password history or account activity | No |
-| Start a session through PSM | No |
-| Manage safes, members, platforms or users | No |
-
-CCP is not a method for a person to get a password without the PVWA. An AppID is for one application. Do not share it with people or with other applications.
-
-## 5. Before you start
+## 3. Before you start
 
 Ask the CyberArk team to set up CCP access. The team creates the account in CyberArk that CCP will use and registers your application. You do not create the account yourself. Give the team this information:
 
@@ -80,9 +59,9 @@ The team gives you these values:
 
 You need PowerShell 7.4 or later and network access from your server to the CCP address on TCP 443. Replace each value in angle brackets.
 
-## 6. PowerShell 7 examples
+## 4. PowerShell 7 examples
 
-Save all the scripts in the same folder. Scripts 6.2 to 6.6 load the function in 6.1.
+Save all the scripts in the same folder. Scripts 4.2 to 4.6 load the function in 4.1.
 
 | File | Purpose |
 | --- | --- |
@@ -101,7 +80,7 @@ pwsh.exe -NoProfile -NonInteractive -File <script path> <parameters>
 
 To read the help for a script, run `Get-Help .\Test-CcpAccess.ps1 -Full`.
 
-### 6.1 Get-CcpCredential.ps1
+### 4.1 Get-CcpCredential.ps1
 
 ```powershell
 <#
@@ -220,7 +199,7 @@ Error response:
 }
 ```
 
-### 6.2 Test-CcpAccess.ps1
+### 4.2 Test-CcpAccess.ps1
 
 Run this first, on the server and as the account that will run your job.
 
@@ -304,7 +283,7 @@ Response:
 }
 ```
 
-### 6.3 Get-RemoteServiceStatus.ps1 (client certificate, preferred)
+### 4.3 Get-RemoteServiceStatus.ps1 (client certificate, preferred)
 
 The certificate is in the computer store. The account that runs the job needs read access to the private key. The target server must permit PowerShell remoting.
 
@@ -385,9 +364,9 @@ Response:
 }
 ```
 
-### 6.4 Get-ApiStatus.ps1 (client certificate)
+### 4.4 Get-ApiStatus.ps1 (client certificate)
 
-The certificate requirements are the same as in section 6.3.
+The certificate requirements are the same as in section 4.3.
 
 ```powershell
 <#
@@ -460,7 +439,7 @@ Response:
 }
 ```
 
-### 6.5 Copy-ReportToShare.ps1 (allowed servers)
+### 4.5 Copy-ReportToShare.ps1 (allowed servers)
 
 Use this method only if the CyberArk team registered your AppID this way. Any process on an allowed server that knows the AppID can request the password.
 
@@ -538,7 +517,7 @@ Response:
 }
 ```
 
-### 6.6 Invoke-ProductLogon.ps1 (plain text password)
+### 4.6 Invoke-ProductLogon.ps1 (plain text password)
 
 Use this pattern only if a product does not accept a credential object. The product call in this example is an HTTPS logon with a JSON body. Replace it with the call that your product needs.
 
@@ -627,9 +606,9 @@ The logon body that the script sends to the product:
 }
 ```
 
-## 7. Change an existing script
+## 5. Change an existing script
 
-### 7.1 Before: PVWA REST API
+### 5.1 Before: PVWA REST API
 
 This script logs on, finds the account, retrieves the password and logs off. It also needs a stored password for the service account. `Export-Clixml` protects that file, so only the same Windows account on the same computer can read it.
 
@@ -762,7 +741,7 @@ Log off.
 POST https://pvwa.example.com/PasswordVault/API/Auth/Logoff
 ```
 
-### 7.2 After: CCP
+### 5.2 After: CCP
 
 ```powershell
 <#
@@ -823,7 +802,7 @@ Response:
 }
 ```
 
-### 7.3 Steps to move
+### 5.3 Steps to move
 
 When you move to CCP, you must remove your PVWA usage. The licence that your PVWA service account holds can then be used again.
 
@@ -836,7 +815,7 @@ When you move to CCP, you must remove your PVWA usage. The licence that your PVW
 
 If the same account also changes accounts, safes or members through the PVWA, tell the CyberArk team before step 6. That work cannot move to CCP.
 
-## 8. Errors
+## 6. Errors
 
 | Message contains | Likely cause | What to do |
 | --- | --- | --- |
@@ -847,7 +826,7 @@ If the same account also changes accounts, safes or members through the PVWA, te
 
 When you ask for help, send the AppID, server name, time and full error message. Never send a password.
 
-## 9. Questions
+## 7. Questions
 
 ### Do I still need the PVWA?
 
